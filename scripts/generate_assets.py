@@ -803,7 +803,7 @@ def generate_edit_assets():
 
     img = Image.new("RGBA", (130 * S, 36 * S), TRANSPARENT)
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle([2 * S, 2 * S, 128 * S, 34 * S], radius=16 * S, fill=(14, 24, 38, 240), outline=CYAN, width=int(2.5 * S))
+    d.rounded_rectangle([2 * S, 2 * S, 128 * S, 34 * S], radius=16 * S, fill=(236, 240, 244, 248), outline=CYAN, width=int(2.5 * S))
     save_png(img.resize((130, 36), Image.LANCZOS), "edit/tips_bg.png")
 
     circle_previews = [

@@ -1,25 +1,46 @@
 /**
  * Rugged EMT-Paramedic Customizable Watchface for Amazfit Balance (480x480, Zepp OS 3.0+)
  *
- * - No AOD mode (disabled per user preference)
- * - 4 independently customizable WATCHFACE_EDIT_GROUP slots (124x124 circular sub-dials + 112x68 tactical box)
- * - Low-power IMG_ANIM sprites (6 FPS, 3 cycles per wrist-raise, resting on default_frame_index, tap-to-replay, STOP on pause_call)
- * - Zero JS polling timers (100% native C-level data binding)
+ * Uses modern Zepp OS 3.0+ '@zos/ui' ES imports (with legacy hmUI fallback),
+ * 4 independently customizable WATCHFACE_EDIT_GROUP zones, low-power 6 FPS IMG_ANIM
+ * (3 cycles per wake, tap-to-replay, STOP on pause_call), and zero JS polling timers.
  */
+
+import * as zosUI from '@zos/ui'
+
+const ui = (zosUI && zosUI.createWidget) ? zosUI : (typeof hmUI !== 'undefined' ? hmUI : {})
+const createWidget = ui.createWidget
+const W = ui.widget || {}
+const PROP = ui.prop || {}
+const ALIGN = ui.align || {}
+const EVENT = ui.event || {}
+const DATA_TYPE = ui.data_type || {}
+const EDIT_TYPE = ui.edit_type || {}
+const SHOW_LEVEL = ui.show_level || {}
+const ANIM_STATUS = ui.anim_status || { START: 1, PAUSE: 2, RESUME: 3, STOP: 4 }
 
 const CUSTOM_TYPE_DIGITAL_TIME = 100001
 
-const FONT_MD = Array.from({ length: 10 }, (_, i) => `fonts/md/${i}.png`)
-const FONT_SM = Array.from({ length: 10 }, (_, i) => `fonts/sm/${i}.png`)
-const WEEK_TC = Array.from({ length: 7 }, (_, i) => `fonts/week_tc/${i}.png`)
-const WEEK_SC = Array.from({ length: 7 }, (_, i) => `fonts/week_sc/${i}.png`)
-const WEEK_EN = Array.from({ length: 7 }, (_, i) => `fonts/week_en/${i}.png`)
-const RING_BAT = Array.from({ length: 11 }, (_, i) => `rings/bat_${i}.png`)
-const RING_STEP = Array.from({ length: 11 }, (_, i) => `rings/step_${i}.png`)
+const FONT_MD = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => `fonts/md/${d}.png`)
+const FONT_SM = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => `fonts/sm/${d}.png`)
+const WEEK_TC = ['0', '1', '2', '3', '4', '5', '6'].map((d) => `fonts/week_tc/${d}.png`)
+const WEEK_SC = ['0', '1', '2', '3', '4', '5', '6'].map((d) => `fonts/week_sc/${d}.png`)
+const WEEK_EN = ['0', '1', '2', '3', '4', '5', '6'].map((d) => `fonts/week_en/${d}.png`)
+const RING_BAT = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map((d) => `rings/bat_${d}.png`)
+const RING_STEP = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map((d) => `rings/step_${d}.png`)
 
 const LOW_POWER_ANIM_FPS = 6
 const LOW_POWER_REPEAT_COUNT = 3
 const REST_FRAME_INDEX = 11
+
+function safeCreate(widgetType, params) {
+  try {
+    if (!createWidget || widgetType === undefined) return null
+    return createWidget(widgetType, params)
+  } catch (e) {
+    return null
+  }
+}
 
 WatchFace({
   onInit() {
@@ -27,6 +48,7 @@ WatchFace({
   },
 
   build() {
+    if (!this.animWidgets) this.animWidgets = []
     this.init_view()
   },
 
@@ -36,7 +58,7 @@ WatchFace({
   },
 
   createLowPowerAnim(opts) {
-    const anim = hmUI.createWidget(hmUI.widget.IMG_ANIM, {
+    const anim = safeCreate(W.IMG_ANIM, {
       x: opts.x,
       y: opts.y,
       anim_path: opts.anim_path,
@@ -46,37 +68,42 @@ WatchFace({
       anim_size: opts.anim_size || 12,
       repeat_count: LOW_POWER_REPEAT_COUNT,
       anim_repeat: false,
-      anim_status: hmUI.anim_status.START,
+      anim_status: ANIM_STATUS.START,
       display_on_restart: true,
       default_frame_index: opts.default_frame_index !== undefined ? opts.default_frame_index : REST_FRAME_INDEX,
-      show_level: hmUI.show_level.ONLY_NORMAL
+      show_level: SHOW_LEVEL.ONLY_NORMAL
     })
 
-    anim.addEventListener(hmUI.event.CLICK_DOWN, () => {
+    if (anim) {
       try {
-        const running = anim.getProperty(hmUI.prop.ANIM_IS_RUNINNG)
-        if (!running) {
-          anim.setProperty(hmUI.prop.ANIM_STATUS, hmUI.anim_status.START)
-        }
+        anim.addEventListener(EVENT.CLICK_DOWN, () => {
+          try {
+            const running = anim.getProperty(PROP.ANIM_IS_RUNINNG)
+            if (!running) {
+              anim.setProperty(PROP.ANIM_STATUS, ANIM_STATUS.START)
+            }
+          } catch (e) {}
+        })
       } catch (e) {}
-    })
-
-    this.animWidgets.push(anim)
+      this.animWidgets.push(anim)
+    }
     return anim
   },
 
   stopAllAnimations() {
+    if (!this.animWidgets) return
     for (let i = 0; i < this.animWidgets.length; i++) {
       try {
-        this.animWidgets[i].setProperty(hmUI.prop.ANIM_STATUS, hmUI.anim_status.STOP)
+        this.animWidgets[i].setProperty(PROP.ANIM_STATUS, ANIM_STATUS.STOP)
       } catch (e) {}
     }
   },
 
   startAllAnimations() {
+    if (!this.animWidgets) return
     for (let i = 0; i < this.animWidgets.length; i++) {
       try {
-        this.animWidgets[i].setProperty(hmUI.prop.ANIM_STATUS, hmUI.anim_status.START)
+        this.animWidgets[i].setProperty(PROP.ANIM_STATUS, ANIM_STATUS.START)
       } catch (e) {}
     }
   },
@@ -85,17 +112,17 @@ WatchFace({
    * Render a rugged 124x124 circular sub-dial complication at top-left (gx, gy).
    */
   drawCircleComplication(gx, gy, editType, isBottomDualDefault) {
-    const SHOW_NORMAL = hmUI.show_level.ONLY_NORMAL
+    const SHOW_NORMAL = SHOW_LEVEL.ONLY_NORMAL
 
     switch (editType) {
-      case hmUI.edit_type.HEART: {
-        hmUI.createWidget(hmUI.widget.IMG, {
+      case EDIT_TYPE.HEART: {
+        safeCreate(W.IMG, {
           x: gx,
           y: gy,
           src: 'rings/hr_zone.png',
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG, {
+        safeCreate(W.IMG, {
           x: gx + 49,
           y: gy + 15,
           src: 'icons/heart.png',
@@ -109,18 +136,18 @@ WatchFace({
           anim_size: 12,
           default_frame_index: 11
         })
-        hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+        safeCreate(W.TEXT_IMG, {
           x: gx + 16,
           y: gy + 73,
           w: 92,
           h: 26,
-          type: hmUI.data_type.HEART,
+          type: DATA_TYPE.HEART,
           font_array: FONT_MD,
           h_space: 1,
-          align_h: hmUI.align.CENTER_H,
+          align_h: ALIGN.CENTER_H,
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG, {
+        safeCreate(W.IMG, {
           x: gx + 36,
           y: gy + 98,
           src: 'icons/lbl_bpm.png',
@@ -129,15 +156,15 @@ WatchFace({
         break
       }
 
-      case hmUI.edit_type.BATTERY: {
-        hmUI.createWidget(hmUI.widget.IMG_LEVEL, {
+      case EDIT_TYPE.BATTERY: {
+        safeCreate(W.IMG_LEVEL, {
           x: gx,
           y: gy,
           w: 124,
           h: 124,
           image_array: RING_BAT,
           image_length: RING_BAT.length,
-          type: hmUI.data_type.BATTERY,
+          type: DATA_TYPE.BATTERY,
           show_level: SHOW_NORMAL
         })
         this.createLowPowerAnim({
@@ -148,32 +175,32 @@ WatchFace({
           anim_size: 12,
           default_frame_index: 11
         })
-        hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+        safeCreate(W.TEXT_IMG, {
           x: gx + 14,
           y: gy + 61,
           w: 96,
           h: 26,
-          type: hmUI.data_type.BATTERY,
+          type: DATA_TYPE.BATTERY,
           font_array: FONT_MD,
           unit_sc: 'fonts/md/pct.png',
           unit_tc: 'fonts/md/pct.png',
           unit_en: 'fonts/md/pct.png',
           h_space: 1,
-          align_h: hmUI.align.CENTER_H,
+          align_h: ALIGN.CENTER_H,
           show_level: SHOW_NORMAL
         })
         break
       }
 
-      case hmUI.edit_type.STEP: {
-        hmUI.createWidget(hmUI.widget.IMG_LEVEL, {
+      case EDIT_TYPE.STEP: {
+        safeCreate(W.IMG_LEVEL, {
           x: gx,
           y: gy,
           w: 124,
           h: 124,
           image_array: RING_STEP,
           image_length: RING_STEP.length,
-          type: hmUI.data_type.STEP,
+          type: DATA_TYPE.STEP,
           show_level: SHOW_NORMAL
         })
 
@@ -186,36 +213,36 @@ WatchFace({
             anim_size: 12,
             default_frame_index: 0
           })
-          hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+          safeCreate(W.TEXT_IMG, {
             x: gx + 14,
             y: gy + 42,
             w: 96,
             h: 20,
-            type: hmUI.data_type.STEP,
+            type: DATA_TYPE.STEP,
             font_array: FONT_SM,
             h_space: 0,
-            align_h: hmUI.align.CENTER_H,
+            align_h: ALIGN.CENTER_H,
             show_level: SHOW_NORMAL
           })
-          hmUI.createWidget(hmUI.widget.IMG, {
+          safeCreate(W.IMG, {
             x: gx + 47,
             y: gy + 63,
             src: 'icons/weather.png',
             show_level: SHOW_NORMAL
           })
-          hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+          safeCreate(W.TEXT_IMG, {
             x: gx + 16,
             y: gy + 86,
             w: 92,
             h: 20,
-            type: hmUI.data_type.WEATHER_CURRENT,
+            type: DATA_TYPE.WEATHER_CURRENT,
             font_array: FONT_SM,
             negative_image: 'fonts/sm/minus.png',
             unit_sc: 'fonts/sm/degc.png',
             unit_tc: 'fonts/sm/degc.png',
             unit_en: 'fonts/sm/degc.png',
             h_space: 0,
-            align_h: hmUI.align.CENTER_H,
+            align_h: ALIGN.CENTER_H,
             show_level: SHOW_NORMAL
           })
         } else {
@@ -227,18 +254,18 @@ WatchFace({
             anim_size: 12,
             default_frame_index: 0
           })
-          hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+          safeCreate(W.TEXT_IMG, {
             x: gx + 12,
             y: gy + 60,
             w: 100,
             h: 20,
-            type: hmUI.data_type.STEP,
+            type: DATA_TYPE.STEP,
             font_array: FONT_SM,
             h_space: 0,
-            align_h: hmUI.align.CENTER_H,
+            align_h: ALIGN.CENTER_H,
             show_level: SHOW_NORMAL
           })
-          hmUI.createWidget(hmUI.widget.IMG, {
+          safeCreate(W.IMG, {
             x: gx + 36,
             y: gy + 88,
             src: 'icons/lbl_steps.png',
@@ -248,14 +275,14 @@ WatchFace({
         break
       }
 
-      case hmUI.edit_type.SPO2: {
-        hmUI.createWidget(hmUI.widget.IMG, {
+      case EDIT_TYPE.SPO2: {
+        safeCreate(W.IMG, {
           x: gx,
           y: gy,
           src: 'rings/generic.png',
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG, {
+        safeCreate(W.IMG, {
           x: gx + 49,
           y: gy + 15,
           src: 'icons/spo2.png',
@@ -269,21 +296,21 @@ WatchFace({
           anim_size: 12,
           default_frame_index: 0
         })
-        hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+        safeCreate(W.TEXT_IMG, {
           x: gx + 14,
           y: gy + 72,
           w: 96,
           h: 26,
-          type: hmUI.data_type.SPO2,
+          type: DATA_TYPE.SPO2,
           font_array: FONT_MD,
           unit_sc: 'fonts/md/pct.png',
           unit_tc: 'fonts/md/pct.png',
           unit_en: 'fonts/md/pct.png',
           h_space: 1,
-          align_h: hmUI.align.CENTER_H,
+          align_h: ALIGN.CENTER_H,
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG, {
+        safeCreate(W.IMG, {
           x: gx + 36,
           y: gy + 98,
           src: 'icons/lbl_spo2.png',
@@ -292,14 +319,14 @@ WatchFace({
         break
       }
 
-      case hmUI.edit_type.STRESS: {
-        hmUI.createWidget(hmUI.widget.IMG, {
+      case EDIT_TYPE.STRESS: {
+        safeCreate(W.IMG, {
           x: gx,
           y: gy,
           src: 'rings/generic.png',
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG, {
+        safeCreate(W.IMG, {
           x: gx + 49,
           y: gy + 15,
           src: 'icons/stress.png',
@@ -313,18 +340,18 @@ WatchFace({
           anim_size: 12,
           default_frame_index: 0
         })
-        hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+        safeCreate(W.TEXT_IMG, {
           x: gx + 16,
           y: gy + 72,
           w: 92,
           h: 26,
-          type: hmUI.data_type.STRESS,
+          type: DATA_TYPE.STRESS,
           font_array: FONT_MD,
           h_space: 1,
-          align_h: hmUI.align.CENTER_H,
+          align_h: ALIGN.CENTER_H,
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG, {
+        safeCreate(W.IMG, {
           x: gx + 36,
           y: gy + 98,
           src: 'icons/lbl_stress.png',
@@ -333,8 +360,8 @@ WatchFace({
         break
       }
 
-      case hmUI.edit_type.CAL: {
-        hmUI.createWidget(hmUI.widget.IMG, {
+      case EDIT_TYPE.CAL: {
+        safeCreate(W.IMG, {
           x: gx,
           y: gy,
           src: 'rings/generic.png',
@@ -348,18 +375,18 @@ WatchFace({
           anim_size: 12,
           default_frame_index: 0
         })
-        hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+        safeCreate(W.TEXT_IMG, {
           x: gx + 14,
           y: gy + 60,
           w: 96,
           h: 26,
-          type: hmUI.data_type.CAL,
+          type: DATA_TYPE.CAL,
           font_array: FONT_MD,
           h_space: 1,
-          align_h: hmUI.align.CENTER_H,
+          align_h: ALIGN.CENTER_H,
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG, {
+        safeCreate(W.IMG, {
           x: gx + 36,
           y: gy + 90,
           src: 'icons/lbl_kcal.png',
@@ -368,35 +395,35 @@ WatchFace({
         break
       }
 
-      case hmUI.edit_type.WEATHER_CURRENT: {
-        hmUI.createWidget(hmUI.widget.IMG, {
+      case EDIT_TYPE.WEATHER_CURRENT: {
+        safeCreate(W.IMG, {
           x: gx,
           y: gy,
           src: 'rings/generic.png',
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG, {
+        safeCreate(W.IMG, {
           x: gx + 47,
           y: gy + 24,
           src: 'icons/weather.png',
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+        safeCreate(W.TEXT_IMG, {
           x: gx + 14,
           y: gy + 58,
           w: 96,
           h: 26,
-          type: hmUI.data_type.WEATHER_CURRENT,
+          type: DATA_TYPE.WEATHER_CURRENT,
           font_array: FONT_MD,
           negative_image: 'fonts/md/minus.png',
           unit_sc: 'fonts/md/degc.png',
           unit_tc: 'fonts/md/degc.png',
           unit_en: 'fonts/md/degc.png',
           h_space: 1,
-          align_h: hmUI.align.CENTER_H,
+          align_h: ALIGN.CENTER_H,
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG, {
+        safeCreate(W.IMG, {
           x: gx + 36,
           y: gy + 90,
           src: 'icons/lbl_temp.png',
@@ -405,32 +432,32 @@ WatchFace({
         break
       }
 
-      case hmUI.edit_type.DISTANCE: {
-        hmUI.createWidget(hmUI.widget.IMG, {
+      case EDIT_TYPE.DISTANCE: {
+        safeCreate(W.IMG, {
           x: gx,
           y: gy,
           src: 'rings/generic.png',
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG, {
+        safeCreate(W.IMG, {
           x: gx + 49,
           y: gy + 24,
           src: 'icons/distance.png',
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+        safeCreate(W.TEXT_IMG, {
           x: gx + 14,
           y: gy + 58,
           w: 96,
           h: 26,
-          type: hmUI.data_type.DISTANCE,
+          type: DATA_TYPE.DISTANCE,
           font_array: FONT_MD,
           dot_image: 'fonts/md/dot.png',
           h_space: 1,
-          align_h: hmUI.align.CENTER_H,
+          align_h: ALIGN.CENTER_H,
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG, {
+        safeCreate(W.IMG, {
           x: gx + 36,
           y: gy + 90,
           src: 'icons/lbl_km.png',
@@ -439,31 +466,31 @@ WatchFace({
         break
       }
 
-      case hmUI.edit_type.STAND: {
-        hmUI.createWidget(hmUI.widget.IMG, {
+      case EDIT_TYPE.STAND: {
+        safeCreate(W.IMG, {
           x: gx,
           y: gy,
           src: 'rings/generic.png',
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG, {
+        safeCreate(W.IMG, {
           x: gx + 49,
           y: gy + 24,
           src: 'icons/stand.png',
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+        safeCreate(W.TEXT_IMG, {
           x: gx + 16,
           y: gy + 58,
           w: 92,
           h: 26,
-          type: hmUI.data_type.STAND,
+          type: DATA_TYPE.STAND,
           font_array: FONT_MD,
           h_space: 1,
-          align_h: hmUI.align.CENTER_H,
+          align_h: ALIGN.CENTER_H,
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG, {
+        safeCreate(W.IMG, {
           x: gx + 36,
           y: gy + 90,
           src: 'icons/lbl_stand.png',
@@ -478,17 +505,17 @@ WatchFace({
    * Render the heavy 112x68 Bottom-Right tactical box complication (x: 302, y: 314).
    */
   drawBoxComplication(bx, by, editType) {
-    const SHOW_NORMAL = hmUI.show_level.ONLY_NORMAL
+    const SHOW_NORMAL = SHOW_LEVEL.ONLY_NORMAL
 
     switch (editType) {
-      case hmUI.edit_type.DATE: {
-        hmUI.createWidget(hmUI.widget.IMG_DATE, {
+      case EDIT_TYPE.DATE: {
+        safeCreate(W.IMG_DATE, {
           month_startX: bx + 13,
           month_startY: by + 12,
           month_unit_sc: 'fonts/sm/month.png',
           month_unit_tc: 'fonts/sm/month.png',
           month_unit_en: 'fonts/sm/month.png',
-          month_align: hmUI.align.LEFT,
+          month_align: ALIGN.LEFT,
           month_space: 0,
           month_zero: 0,
           month_en_array: FONT_SM,
@@ -505,7 +532,7 @@ WatchFace({
           day_tc_array: FONT_SM,
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG_WEEK, {
+        safeCreate(W.IMG_WEEK, {
           x: bx + 30,
           y: by + 36,
           week_en: WEEK_EN,
@@ -517,13 +544,13 @@ WatchFace({
       }
 
       case CUSTOM_TYPE_DIGITAL_TIME: {
-        hmUI.createWidget(hmUI.widget.IMG, {
+        safeCreate(W.IMG, {
           x: bx + 30,
           y: by + 11,
           src: 'icons/lbl_time.png',
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.IMG_TIME, {
+        safeCreate(W.IMG_TIME, {
           hour_zero: 1,
           hour_startX: bx + 15,
           hour_startY: by + 30,
@@ -532,7 +559,7 @@ WatchFace({
           hour_unit_sc: 'fonts/md/colon.png',
           hour_unit_tc: 'fonts/md/colon.png',
           hour_unit_en: 'fonts/md/colon.png',
-          hour_align: hmUI.align.LEFT,
+          hour_align: ALIGN.LEFT,
           minute_zero: 1,
           minute_follow: 1,
           minute_array: FONT_MD,
@@ -542,95 +569,95 @@ WatchFace({
         break
       }
 
-      case hmUI.edit_type.WEATHER_CURRENT: {
-        hmUI.createWidget(hmUI.widget.IMG, {
+      case EDIT_TYPE.WEATHER_CURRENT: {
+        safeCreate(W.IMG, {
           x: bx + 41,
           y: by + 10,
           src: 'icons/weather.png',
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+        safeCreate(W.TEXT_IMG, {
           x: bx + 10,
           y: by + 36,
           w: 92,
           h: 26,
-          type: hmUI.data_type.WEATHER_CURRENT,
+          type: DATA_TYPE.WEATHER_CURRENT,
           font_array: FONT_MD,
           negative_image: 'fonts/md/minus.png',
           unit_sc: 'fonts/md/degc.png',
           unit_tc: 'fonts/md/degc.png',
           unit_en: 'fonts/md/degc.png',
           h_space: 1,
-          align_h: hmUI.align.CENTER_H,
+          align_h: ALIGN.CENTER_H,
           show_level: SHOW_NORMAL
         })
         break
       }
 
-      case hmUI.edit_type.BATTERY: {
-        hmUI.createWidget(hmUI.widget.IMG, {
+      case EDIT_TYPE.BATTERY: {
+        safeCreate(W.IMG, {
           x: bx + 30,
           y: by + 11,
           src: 'icons/lbl_bat.png',
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+        safeCreate(W.TEXT_IMG, {
           x: bx + 10,
           y: by + 32,
           w: 92,
           h: 26,
-          type: hmUI.data_type.BATTERY,
+          type: DATA_TYPE.BATTERY,
           font_array: FONT_MD,
           unit_sc: 'fonts/md/pct.png',
           unit_tc: 'fonts/md/pct.png',
           unit_en: 'fonts/md/pct.png',
           h_space: 1,
-          align_h: hmUI.align.CENTER_H,
+          align_h: ALIGN.CENTER_H,
           show_level: SHOW_NORMAL
         })
         break
       }
 
-      case hmUI.edit_type.HEART: {
-        hmUI.createWidget(hmUI.widget.IMG, {
+      case EDIT_TYPE.HEART: {
+        safeCreate(W.IMG, {
           x: bx + 30,
           y: by + 11,
           src: 'icons/lbl_bpm.png',
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+        safeCreate(W.TEXT_IMG, {
           x: bx + 12,
           y: by + 32,
           w: 88,
           h: 26,
-          type: hmUI.data_type.HEART,
+          type: DATA_TYPE.HEART,
           font_array: FONT_MD,
           h_space: 1,
-          align_h: hmUI.align.CENTER_H,
+          align_h: ALIGN.CENTER_H,
           show_level: SHOW_NORMAL
         })
         break
       }
 
-      case hmUI.edit_type.SPO2: {
-        hmUI.createWidget(hmUI.widget.IMG, {
+      case EDIT_TYPE.SPO2: {
+        safeCreate(W.IMG, {
           x: bx + 30,
           y: by + 11,
           src: 'icons/lbl_spo2.png',
           show_level: SHOW_NORMAL
         })
-        hmUI.createWidget(hmUI.widget.TEXT_IMG, {
+        safeCreate(W.TEXT_IMG, {
           x: bx + 10,
           y: by + 32,
           w: 92,
           h: 26,
-          type: hmUI.data_type.SPO2,
+          type: DATA_TYPE.SPO2,
           font_array: FONT_MD,
           unit_sc: 'fonts/md/pct.png',
           unit_tc: 'fonts/md/pct.png',
           unit_en: 'fonts/md/pct.png',
           h_space: 1,
-          align_h: hmUI.align.CENTER_H,
+          align_h: ALIGN.CENTER_H,
           show_level: SHOW_NORMAL
         })
         break
@@ -640,37 +667,37 @@ WatchFace({
 
   init_view() {
     // 1. Background
-    hmUI.createWidget(hmUI.widget.IMG, {
+    safeCreate(W.IMG, {
       x: 0,
       y: 0,
       w: 480,
       h: 480,
       src: 'bg.png',
-      show_level: hmUI.show_level.ONLY_NORMAL | hmUI.show_level.ONLY_EDIT
+      show_level: SHOW_LEVEL.ONLY_NORMAL | SHOW_LEVEL.ONLY_EDIT
     })
 
     // 2. Four Customizable Complication Zones
     const leftRightOptions = [
-      { type: hmUI.edit_type.HEART, preview: 'edit/prev_heart.png' },
-      { type: hmUI.edit_type.BATTERY, preview: 'edit/prev_bat.png' },
-      { type: hmUI.edit_type.SPO2, preview: 'edit/prev_spo2.png' },
-      { type: hmUI.edit_type.STRESS, preview: 'edit/prev_stress.png' },
-      { type: hmUI.edit_type.STEP, preview: 'edit/prev_step.png' },
-      { type: hmUI.edit_type.CAL, preview: 'edit/prev_cal.png' }
+      { type: EDIT_TYPE.HEART, preview: 'edit/prev_heart.png' },
+      { type: EDIT_TYPE.BATTERY, preview: 'edit/prev_bat.png' },
+      { type: EDIT_TYPE.SPO2, preview: 'edit/prev_spo2.png' },
+      { type: EDIT_TYPE.STRESS, preview: 'edit/prev_stress.png' },
+      { type: EDIT_TYPE.STEP, preview: 'edit/prev_step.png' },
+      { type: EDIT_TYPE.CAL, preview: 'edit/prev_cal.png' }
     ]
 
     const bottomOptions = [
-      { type: hmUI.edit_type.STEP, preview: 'edit/prev_step.png' },
-      { type: hmUI.edit_type.WEATHER_CURRENT, preview: 'edit/prev_weather.png' },
-      { type: hmUI.edit_type.CAL, preview: 'edit/prev_cal.png' },
-      { type: hmUI.edit_type.DISTANCE, preview: 'edit/prev_distance.png' },
-      { type: hmUI.edit_type.HEART, preview: 'edit/prev_heart.png' },
-      { type: hmUI.edit_type.STAND, preview: 'edit/prev_stand.png' },
-      { type: hmUI.edit_type.SPO2, preview: 'edit/prev_spo2.png' }
+      { type: EDIT_TYPE.STEP, preview: 'edit/prev_step.png' },
+      { type: EDIT_TYPE.WEATHER_CURRENT, preview: 'edit/prev_weather.png' },
+      { type: EDIT_TYPE.CAL, preview: 'edit/prev_cal.png' },
+      { type: EDIT_TYPE.DISTANCE, preview: 'edit/prev_distance.png' },
+      { type: EDIT_TYPE.HEART, preview: 'edit/prev_heart.png' },
+      { type: EDIT_TYPE.STAND, preview: 'edit/prev_stand.png' },
+      { type: EDIT_TYPE.SPO2, preview: 'edit/prev_spo2.png' }
     ]
 
     const boxOptions = [
-      { type: hmUI.edit_type.DATE, preview: 'edit/prev_box_date.png' },
+      { type: EDIT_TYPE.DATE, preview: 'edit/prev_box_date.png' },
       {
         type: CUSTOM_TYPE_DIGITAL_TIME,
         preview: 'edit/prev_box_time.png',
@@ -678,13 +705,13 @@ WatchFace({
         title_tc: '數位時間',
         title_en: 'Digital Time'
       },
-      { type: hmUI.edit_type.WEATHER_CURRENT, preview: 'edit/prev_box_weather.png' },
-      { type: hmUI.edit_type.BATTERY, preview: 'edit/prev_box_bat.png' },
-      { type: hmUI.edit_type.HEART, preview: 'edit/prev_box_heart.png' },
-      { type: hmUI.edit_type.SPO2, preview: 'edit/prev_box_spo2.png' }
+      { type: EDIT_TYPE.WEATHER_CURRENT, preview: 'edit/prev_box_weather.png' },
+      { type: EDIT_TYPE.BATTERY, preview: 'edit/prev_box_bat.png' },
+      { type: EDIT_TYPE.HEART, preview: 'edit/prev_box_heart.png' },
+      { type: EDIT_TYPE.SPO2, preview: 'edit/prev_box_spo2.png' }
     ]
 
-    const editLeft = hmUI.createWidget(hmUI.widget.WATCHFACE_EDIT_GROUP, {
+    const editLeft = safeCreate(W.WATCHFACE_EDIT_GROUP, {
       edit_id: 101,
       x: 70,
       y: 178,
@@ -692,7 +719,7 @@ WatchFace({
       h: 124,
       select_image: 'edit/select_circle.png',
       un_select_image: 'edit/unselect_circle.png',
-      default_type: hmUI.edit_type.HEART,
+      default_type: EDIT_TYPE.HEART,
       optional_types: leftRightOptions,
       count: leftRightOptions.length,
       tips_BG: 'edit/tips_bg.png',
@@ -701,7 +728,7 @@ WatchFace({
       tips_width: 130
     })
 
-    const editRight = hmUI.createWidget(hmUI.widget.WATCHFACE_EDIT_GROUP, {
+    const editRight = safeCreate(W.WATCHFACE_EDIT_GROUP, {
       edit_id: 102,
       x: 286,
       y: 178,
@@ -709,7 +736,7 @@ WatchFace({
       h: 124,
       select_image: 'edit/select_circle.png',
       un_select_image: 'edit/unselect_circle.png',
-      default_type: hmUI.edit_type.BATTERY,
+      default_type: EDIT_TYPE.BATTERY,
       optional_types: leftRightOptions,
       count: leftRightOptions.length,
       tips_BG: 'edit/tips_bg.png',
@@ -718,7 +745,7 @@ WatchFace({
       tips_width: 130
     })
 
-    const editBottom = hmUI.createWidget(hmUI.widget.WATCHFACE_EDIT_GROUP, {
+    const editBottom = safeCreate(W.WATCHFACE_EDIT_GROUP, {
       edit_id: 103,
       x: 178,
       y: 286,
@@ -726,7 +753,7 @@ WatchFace({
       h: 124,
       select_image: 'edit/select_circle.png',
       un_select_image: 'edit/unselect_circle.png',
-      default_type: hmUI.edit_type.STEP,
+      default_type: EDIT_TYPE.STEP,
       optional_types: bottomOptions,
       count: bottomOptions.length,
       tips_BG: 'edit/tips_bg.png',
@@ -735,7 +762,7 @@ WatchFace({
       tips_width: 130
     })
 
-    const editBox = hmUI.createWidget(hmUI.widget.WATCHFACE_EDIT_GROUP, {
+    const editBox = safeCreate(W.WATCHFACE_EDIT_GROUP, {
       edit_id: 104,
       x: 302,
       y: 314,
@@ -743,7 +770,7 @@ WatchFace({
       h: 68,
       select_image: 'edit/select_box.png',
       un_select_image: 'edit/unselect_box.png',
-      default_type: hmUI.edit_type.DATE,
+      default_type: EDIT_TYPE.DATE,
       optional_types: boxOptions,
       count: boxOptions.length,
       tips_BG: 'edit/tips_bg.png',
@@ -752,13 +779,23 @@ WatchFace({
       tips_width: 130
     })
 
-    this.drawCircleComplication(70, 178, editLeft.getProperty(hmUI.prop.CURRENT_TYPE), false)
-    this.drawCircleComplication(286, 178, editRight.getProperty(hmUI.prop.CURRENT_TYPE), false)
-    this.drawCircleComplication(178, 286, editBottom.getProperty(hmUI.prop.CURRENT_TYPE), true)
-    this.drawBoxComplication(302, 314, editBox.getProperty(hmUI.prop.CURRENT_TYPE))
+    const getEditType = (grp, fallback) => {
+      try {
+        if (grp) {
+          const t = grp.getProperty(PROP.CURRENT_TYPE)
+          if (t !== undefined && t !== null) return t
+        }
+      } catch (e) {}
+      return fallback
+    }
+
+    this.drawCircleComplication(70, 178, getEditType(editLeft, EDIT_TYPE.HEART), false)
+    this.drawCircleComplication(286, 178, getEditType(editRight, EDIT_TYPE.BATTERY), false)
+    this.drawCircleComplication(178, 286, getEditType(editBottom, EDIT_TYPE.STEP), true)
+    this.drawBoxComplication(302, 314, getEditType(editBox, EDIT_TYPE.DATE))
 
     // 3. Chunky Rugged Analog Hands
-    hmUI.createWidget(hmUI.widget.TIME_POINTER, {
+    safeCreate(W.TIME_POINTER, {
       hour_centerX: 240,
       hour_centerY: 240,
       hour_posX: 23,
@@ -777,30 +814,30 @@ WatchFace({
       second_cover_path: 'hands/cover.png',
       second_cover_x: 225,
       second_cover_y: 225,
-      show_level: hmUI.show_level.ONLY_NORMAL
+      show_level: SHOW_LEVEL.ONLY_NORMAL
     })
 
     // 4. Edit Mode Overlay Masks
-    hmUI.createWidget(hmUI.widget.WATCHFACE_EDIT_MASK, {
+    safeCreate(W.WATCHFACE_EDIT_MASK, {
       x: 0,
       y: 0,
       w: 480,
       h: 480,
       src: 'edit/mask_100.png',
-      show_level: hmUI.show_level.ONLY_EDIT
+      show_level: SHOW_LEVEL.ONLY_EDIT
     })
 
-    hmUI.createWidget(hmUI.widget.WATCHFACE_EDIT_FG_MASK, {
+    safeCreate(W.WATCHFACE_EDIT_FG_MASK, {
       x: 0,
       y: 0,
       w: 480,
       h: 480,
       src: 'edit/mask_70.png',
-      show_level: hmUI.show_level.ONLY_EDIT
+      show_level: SHOW_LEVEL.ONLY_EDIT
     })
 
     // 5. Lifecycle Power Management
-    hmUI.createWidget(hmUI.widget.WIDGET_DELEGATE, {
+    safeCreate(W.WIDGET_DELEGATE, {
       resume_call: () => {
         this.startAllAnimations()
       },
