@@ -1,0 +1,14 @@
+{
+  "name": "emt-balance-watchface",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "devDependencies": {
+    "@zeppos/zeus-cli": "^1.10.3"
+  }
+}
